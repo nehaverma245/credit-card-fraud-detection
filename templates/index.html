@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FraudGuard — Credit Card Fraud Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">F</div>
+        <div>
+          <strong>FraudGuard</strong>
+          <span>AI Detection System</span>
+        </div>
+      </div>
+
+      <nav>
+        <a class="nav-item active" href="#overview" data-target="overview"><span>⌂</span> Overview</a>
+        <a class="nav-item" href="#detect" data-target="detect"><span>⌕</span> Detect Fraud</a>
+        <a class="nav-item" href="#model" data-target="model"><span>◈</span> Model</a>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="status-dot"></span>
+        Model online
+        <small>Logistic Regression</small>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">CREDIT CARD SECURITY</p>
+          <h1>Fraud Detection Dashboard</h1>
+        </div>
+        <div class="live-pill"><span></span> LIVE</div>
+      </header>
+
+      <section id="overview" class="page-section active-section">
+        <div class="hero">
+          <div>
+            <p class="eyebrow">INTELLIGENT RISK ANALYSIS</p>
+            <h2>Detect suspicious transactions<br>before they become losses.</h2>
+            <p class="hero-copy">A machine-learning dashboard based on your credit-card fraud detection pipeline, with class-imbalance handling and probability-based risk scoring.</p>
+            <button class="primary-btn" onclick="showSection('detect')">Analyze a transaction <span>→</span></button>
+          </div>
+          <div class="hero-visual">
+            <div class="shield">✓</div>
+            <div class="orbit orbit-a"></div>
+            <div class="orbit orbit-b"></div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Accuracy</span>
+            <strong>{{ "%.2f"|format(metrics.accuracy*100) }}%</strong>
+            <span class="stat-meta">Test set</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Recall</span>
+            <strong>{{ "%.2f"|format(metrics.recall*100) }}%</strong>
+            <span class="stat-meta">Fraud detected</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">ROC-AUC</span>
+            <strong>{{ "%.3f"|format(metrics.roc_auc) }}</strong>
+            <span class="stat-meta">Discrimination</span>
+          </div>
+          <div class="stat-card accent-card">
+            <span class="stat-label">PR-AUC</span>
+            <strong>{{ "%.3f"|format(metrics.pr_auc) }}</strong>
+            <span class="stat-meta">Imbalanced-data metric</span>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <span class="eyebrow">PERFORMANCE</span>
+                <h3>Model evaluation</h3>
+              </div>
+              <span class="tag">TEST SET</span>
+            </div>
+            <canvas id="metricsChart"></canvas>
+          </div>
+
+          <div class="panel insight-panel">
+            <span class="eyebrow">PIPELINE</span>
+            <h3>How the detector works</h3>
+            <div class="step"><b>01</b><div><strong>Clean</strong><p>Duplicates removed and missing values handled.</p></div></div>
+            <div class="step"><b>02</b><div><strong>Transform</strong><p>Time and Amount use IQR clipping + Yeo-Johnson.</p></div></div>
+            <div class="step"><b>03</b><div><strong>Balance</strong><p>Class-weighted Logistic Regression addresses imbalance.</p></div></div>
+            <div class="step"><b>04</b><div><strong>Score</strong><p>Probability is converted into a fraud-risk decision.</p></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="detect" class="page-section">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">LIVE PREDICTION</p>
+            <h2>Analyze a transaction</h2>
+            <p>Enter transaction features and send them to the trained model.</p>
+          </div>
+          <button class="ghost-btn" onclick="loadDemo()">Load demo values</button>
+        </div>
+
+        <div class="detect-layout">
+          <form id="fraudForm" class="panel form-panel">
+            <div class="form-grid">
+              <label>Time<input name="Time" type="number" step="any" value="0"></label>
+              <label>Amount (₹)<input name="Amount" type="number" step="any" value="100"></label>
+            </div>
+
+            <div class="advanced-head">
+              <div><strong>V1–V28 features</strong><span>Anonymous PCA features from the dataset</span></div>
+              <button type="button" class="link-btn" onclick="toggleFeatures()">Show / hide</button>
+            </div>
+
+            <div id="featureGrid" class="feature-grid">
+              {% for i in range(1, 29) %}
+              <label>V{{ i }}<input name="V{{ i }}" type="number" step="any" value="0"></label>
+              {% endfor %}
+            </div>
+
+            <button class="primary-btn full-btn" type="submit">Run fraud analysis <span>→</span></button>
+            <p class="form-help">The model uses all 30 transaction features. For a real production system, these values would come from a transaction-processing pipeline rather than manual entry.</p>
+          </form>
+
+          <div id="resultPanel" class="panel result-panel">
+            <div class="result-empty">
+              <div class="result-icon">⌁</div>
+              <h3>Waiting for transaction</h3>
+              <p>Run an analysis to see the fraud probability and risk level.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="model" class="page-section">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">MODEL DETAILS</p>
+            <h2>Logistic Regression</h2>
+            <p>Configuration and evaluation values from the supplied notebook workflow.</p>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <span class="eyebrow">SELECTED PARAMETERS</span>
+            <div class="parameter-list">
+              <div><span>C</span><b>1</b></div>
+              <div><span>Penalty</span><b>L2</b></div>
+              <div><span>Solver</span><b>liblinear</b></div>
+              <div><span>Class weight</span><b>balanced</b></div>
+              <div><span>Max iterations</span><b>500</b></div>
+              <div><span>CV folds</span><b>5</b></div>
+              <div><span>CV scoring</span><b>Average Precision</b></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <span class="eyebrow">TEST METRICS</span>
+            <div class="metric-list">
+              <div><span>Accuracy</span><b>{{ "%.4f"|format(metrics.accuracy) }}</b></div>
+              <div><span>Balanced Accuracy</span><b>{{ "%.4f"|format(metrics.balanced_accuracy) }}</b></div>
+              <div><span>Precision</span><b>{{ "%.4f"|format(metrics.precision) }}</b></div>
+              <div><span>Recall</span><b>{{ "%.4f"|format(metrics.recall) }}</b></div>
+              <div><span>F1 Score</span><b>{{ "%.4f"|format(metrics.f1) }}</b></div>
+              <div><span>ROC-AUC</span><b>{{ "%.4f"|format(metrics.roc_auc) }}</b></div>
+              <div><span>PR-AUC</span><b>{{ "%.4f"|format(metrics.pr_auc) }}</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel warning">
+          <strong>Important model note</strong>
+          <p>Because fraud is extremely rare in the supplied dataset, accuracy alone is not enough to judge the detector. The notebook specifically uses class weighting and Average Precision / PR-AUC for model selection.</p>
+        </div>
+      </section>
+
+      <footer>FraudGuard • Credit Card Fraud Detection • Machine Learning Project</footer>
+    </main>
+  </div>
+
+<script>
+const metrics = {{ metrics|tojson }};
+
+function showSection(id) {
+  document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active-section'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(id).classList.add('active-section');
+  document.querySelector(`.nav-item[data-target="${id}"]`).classList.add('active');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+document.querySelectorAll('.nav-item').forEach(n => n.addEventListener('click', e => {
+  e.preventDefault(); showSection(n.dataset.target);
+}));
+
+new Chart(document.getElementById('metricsChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Accuracy','Balanced Acc.','Precision','Recall','F1','ROC-AUC','PR-AUC'],
+    datasets: [{ data: [
+      metrics.accuracy, metrics.balanced_accuracy, metrics.precision,
+      metrics.recall, metrics.f1, metrics.roc_auc, metrics.pr_auc
+    ], borderRadius: 8 }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { min: 0, max: 1, ticks: { callback: v => (v*100)+'%' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+function toggleFeatures() {
+  document.getElementById('featureGrid').classList.toggle('hidden');
+}
+
+function loadDemo() {
+  document.querySelector('[name="Time"]').value = 406;
+  document.querySelector('[name="Amount"]').value = 149.62;
+  const demo = {
+    V1:-1.36,V2:-0.07,V3:2.01,V4:1.38,V5:-0.34,V6:0.46,V7:-0.48,V8:0.22,
+    V9:0.06,V10:-0.03,V11:0.28,V12:-0.61,V13:-0.99,V14:-0.31,V15:1.47,V16:-0.47,
+    V17:0.21,V18:0.03,V19:0.40,V20:0.25,V21:-0.02,V22:0.28,V23:-0.11,V24:0.07,
+    V25:0.13,V26:-0.19,V27:0.04,V28:0.03
+  };
+  Object.entries(demo).forEach(([k,v]) => document.querySelector(`[name="${k}"]`).value=v);
+}
+
+document.getElementById('fraudForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const data = Object.fromEntries(form.entries());
+  const result = document.getElementById('resultPanel');
+  result.innerHTML = '<div class="result-empty"><div class="spinner"></div><h3>Analyzing…</h3><p>Running the preprocessing and Logistic Regression model.</p></div>';
+
+  try {
+    const response = await fetch('/predict', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(data)
+    });
+    const out = await response.json();
+    if (!out.success) throw new Error(out.error || 'Prediction failed');
+
+    const pct = (out.probability * 100).toFixed(2);
+    const cls = out.prediction ? 'fraud' : 'safe';
+    result.innerHTML = `
+      <div class="result-content ${cls}">
+        <div class="result-top"><span class="result-badge">${out.risk} RISK</span><span class="check">●</span></div>
+        <div class="score-ring" style="--score:${out.probability*100}%"><div><strong>${pct}%</strong><small>fraud probability</small></div></div>
+        <h3>${out.label}</h3>
+        <p>${out.prediction ? 'The model classified this transaction as potentially fraudulent. Review it before approving.' : 'The model classified this transaction as legitimate based on the supplied features.'}</p>
+      </div>`;
+  } catch (err) {
+    result.innerHTML = `<div class="result-empty"><div class="result-icon">!</div><h3>Prediction error</h3><p>${err.message}</p></div>`;
+  }
+});
+</script>
+</body>
+</html>
